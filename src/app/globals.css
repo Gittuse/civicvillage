@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface-variant: #d9e3f4;
+  --color-on-secondary-container: #00734f;
+  --color-error-container: #ffdad6;
+  --color-surface-container: #e5eeff;
+  --color-inverse-primary: #b5c4ff;
+  --color-surface-dim: #d1dbec;
+  --color-surface-container-lowest: #ffffff;
+  --color-tertiary: #8c2200;
+  --color-secondary-container: #96f6c8;
+  --color-surface-container-low: #eef4ff;
+  --color-on-primary-container: #d4dcff;
+  --color-on-primary-fixed-variant: #003dab;
+  --color-on-primary-fixed: #00174d;
+  --color-primary-fixed-dim: #b5c4ff;
+  --color-on-background: #121c28;
+  --color-on-surface-variant: #434654;
+  --color-primary-container: #1a56db;
+  --color-on-tertiary: #ffffff;
+  --color-on-primary: #ffffff;
+  --color-secondary: #006c4b;
+  --color-inverse-on-surface: #eaf1ff;
+  --color-tertiary-fixed: #ffdbd1;
+  --color-outline-variant: #c3c5d7;
+  --color-on-secondary-fixed: #002114;
+  --color-surface-container-highest: #d9e3f4;
+  --color-surface-bright: #f8f9ff;
+  --color-outline: #737686;
+  --color-surface: #f8f9ff;
+  --color-secondary-fixed-dim: #7ad9ad;
+  --color-tertiary-fixed-dim: #ffb5a0;
+  --color-on-tertiary-container: #ffd3c8;
+  --color-on-error-container: #93000a;
+  --color-primary-fixed: #dbe1ff;
+  --color-on-secondary: #ffffff;
+  --color-on-tertiary-fixed: #3b0900;
+  --color-inverse-surface: #27313e;
+  --color-background: #f8f9ff;
+  --color-tertiary-container: #b62f00;
+  --color-surface-container-high: #dfe9fa;
+  --color-error: #ba1a1a;
+  --color-on-secondary-fixed-variant: #005137;
+  --color-primary: #003fb1;
+  --color-on-surface: #121c28;
+  --color-surface-tint: #1353d8;
+  --color-on-error: #ffffff;
+  --color-secondary-fixed: #96f6c8;
+  --color-on-tertiary-fixed-variant: #872100;
+
+  --font-family-headline: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-family-body: "Inter", system-ui, sans-serif;
+}
+
+body {
+  font-family: var(--font-family-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.headline-font {
+  font-family: var(--font-family-headline);
+}
+
+.glass-effect {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.bento-card {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+}
+
+.bento-card:hover {
+  transform: translateY(-4px);
+}
+
+.mic-active {
+  animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(26, 86, 219, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(26, 86, 219, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(26, 86, 219, 0); }
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #d9e3f4;
+  border-radius: 10px;
+}
+
+.status-stripe {
+  width: 4px;
+  height: 100%;
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.active-card {
+  border: 2px solid #003fb1 !important;
+  transform: scale(1.02);
+  z-index: 10;
+}
+
+/* Leaflet Map Customizations */
+.leaflet-container {
+  font-family: var(--font-family-body);
+  z-index: 0;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  padding: 0;
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+
+.leaflet-popup-tip {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.custom-marker {
+  background: none;
+  border: none;
+}
+
+.custom-popup .leaflet-popup-content-wrapper {
+  background: white;
+  border: 1px solid #c3c5d7;
+}
+
+.leaflet-control-zoom {
+  border: none !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1) !important;
+}
+
+.leaflet-control-zoom a {
+  background: white !important;
+  color: #003fb1 !important;
+  border: none !important;
+  width: 36px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  font-size: 18px !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background: #e5eeff !important;
+}
+
+.leaflet-control-zoom-in {
+  border-radius: 8px 8px 0 0 !important;
+}
+
+.leaflet-control-zoom-out {
+  border-radius: 0 0 8px 8px !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.8) !important;
+  padding: 2px 8px !important;
+  font-size: 10px !important;
+  border-radius: 4px !important;
+}
+
+/* Map loading animation */
+@keyframes map-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.map-loading {
+  animation: map-pulse 1.5s ease-in-out infinite;
+}
