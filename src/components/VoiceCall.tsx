@@ -9,6 +9,7 @@ interface VoiceCallProps {
 }
 
 type CallState = "idle" | "connecting" | "connected" | "ended";
+type AgentState = "listening" | "processing" | "speaking";
 
 export default function VoiceCall({
   onCallEnd,
@@ -16,6 +17,7 @@ export default function VoiceCall({
   supportNumber = "1-800-CIVIC",
 }: VoiceCallProps) {
   const [callState, setCallState] = useState<CallState>("idle");
+  const [agentState, setAgentState] = useState<AgentState>("listening");
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(0);
@@ -27,204 +29,323 @@ export default function VoiceCall({
   const streamRef = useRef<MediaStream | null>(null);
   const animationRef = useRef<number | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
 
-  // Simulated call responses for demo
-  const simulatedResponses = [
-    "Thank you for calling CivicVillage Support. How can I assist you today?",
-    "I understand. Can you please describe the issue you're experiencing?",
-    "I've noted your concern. Can you provide the location of the issue?",
-    "Thank you for that information. I'm creating a report for you now.",
-    "Your report has been submitted successfully. Is there anything else I can help you with?",
-  ];
-  const responseIndexRef = useRef(0);
+  const socketRef = useRef<WebSocket | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isRecordingRef = useRef(false);
+  const isSpeakingRef = useRef(false); // true while AI audio is playing
 
   // Format duration as MM:SS
   const formatDuration = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+    return `${mins.toString().padStart(2, "0")}:${secs
+      .toString()
+      .padStart(2, "0")}`;
   };
 
-  // Start audio visualization
-  const startAudioVisualization = useCallback(async () => {
+  // ── Silence detection constants ──
+  const SILENCE_THRESHOLD = 15; // volume level below this = silence
+  const SILENCE_DURATION_MS = 2000; // 2 seconds of silence = done speaking
+
+  // ── Start recording a fresh segment ──
+  const startRecordingSegment = useCallback(() => {
+    if (!streamRef.current || isSpeakingRef.current) return;
+
+    // Stop any existing recorder
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state !== "inactive"
+    ) {
+      mediaRecorderRef.current.stop();
+    }
+
+    const chunks: Blob[] = [];
+    const recorder = new MediaRecorder(streamRef.current, {
+      mimeType: "audio/webm;codecs=opus",
+    });
+
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
+
+    recorder.onstop = () => {
+      if (chunks.length === 0 || isSpeakingRef.current) return;
+
+      const blob = new Blob(chunks, { type: "audio/webm;codecs=opus" });
+
+      // Only send if we have a meaningful amount of audio (>1KB)
+      if (
+        blob.size > 1000 &&
+        socketRef.current?.readyState === WebSocket.OPEN
+      ) {
+        console.log(`Sending ${blob.size} bytes of audio`);
+        setAgentState("processing");
+        socketRef.current.send(blob);
+      } else {
+        // Too small — restart listening
+        if (!isSpeakingRef.current) startRecordingSegment();
+      }
+    };
+
+    mediaRecorderRef.current = recorder;
+    isRecordingRef.current = true;
+    // Record in 250ms timeslice chunks so ondataavailable fires regularly
+    recorder.start(250);
+    setAgentState("listening");
+    console.log("Recording segment started");
+  }, []);
+
+  // ── Monitor audio levels for silence detection ──
+  const monitorSilence = useCallback(() => {
+    if (!analyserRef.current) return;
+
+    const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+
+    const check = () => {
+      if (!analyserRef.current) return;
+      analyserRef.current.getByteFrequencyData(dataArray);
+      const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+      setVolume(Math.min(100, avg * 2));
+
+      // Silence detection
+      if (avg < SILENCE_THRESHOLD) {
+        // Start silence countdown if not already running
+        if (
+          !silenceTimerRef.current &&
+          isRecordingRef.current &&
+          !isSpeakingRef.current
+        ) {
+          silenceTimerRef.current = setTimeout(() => {
+            // Silence detected — stop current recording to trigger send
+            if (
+              mediaRecorderRef.current &&
+              mediaRecorderRef.current.state === "recording"
+            ) {
+              console.log("Silence detected — sending audio");
+              isRecordingRef.current = false;
+              mediaRecorderRef.current.stop();
+            }
+            silenceTimerRef.current = null;
+          }, SILENCE_DURATION_MS);
+        }
+      } else {
+        // Sound detected — cancel silence timer
+        if (silenceTimerRef.current) {
+          clearTimeout(silenceTimerRef.current);
+          silenceTimerRef.current = null;
+        }
+      }
+
+      animationRef.current = requestAnimationFrame(check);
+    };
+
+    check();
+  }, []);
+
+  // ── Start the call ──
+  const startCall = useCallback(async () => {
+    setCallState("connecting");
+    setDuration(0);
+    setTranscript("");
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
       streamRef.current = stream;
+
+      // Set up audio analysis
       audioContextRef.current = new AudioContext();
       analyserRef.current = audioContextRef.current.createAnalyser();
       const source = audioContextRef.current.createMediaStreamSource(stream);
       source.connect(analyserRef.current);
       analyserRef.current.fftSize = 256;
 
-      const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+      // Connect WebSocket
+      const host = window.location.hostname || "localhost";
+      const ws = new WebSocket(`ws://${host}:5001`);
+      socketRef.current = ws;
 
-      const updateVolume = () => {
-        if (analyserRef.current && !isMuted) {
-          analyserRef.current.getByteFrequencyData(dataArray);
-          const average = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
-          setVolume(Math.min(100, average * 2));
-        }
-        animationRef.current = requestAnimationFrame(updateVolume);
+      ws.binaryType = "arraybuffer";
+
+      ws.onopen = () => {
+        console.log("WebSocket connected");
+        setCallState("connected");
+
+        // Start call timer
+        timerRef.current = setInterval(() => {
+          setDuration((prev) => prev + 1);
+        }, 1000);
+
+        // Start silence monitoring
+        monitorSilence();
+
+        // Don't start recording yet — wait for the greeting to finish
       };
 
-      updateVolume();
-    } catch (error) {
-      console.error("Error accessing microphone:", error);
-    }
-  }, [isMuted]);
+      ws.onmessage = async (event) => {
+        if (typeof event.data === "string") {
+          try {
+            const data = JSON.parse(event.data);
 
-  // Initialize speech recognition for call transcript
-  useEffect(() => {
-    if (typeof window !== "undefined" && callState === "connected") {
-      const SpeechRecognitionAPI =
-        window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (SpeechRecognitionAPI) {
-        const recognition = new SpeechRecognitionAPI();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.lang = "en-US";
-
-        recognition.onresult = (event) => {
-          let finalText = "";
-          for (let i = event.resultIndex; i < event.results.length; i++) {
-            if (event.results[i].isFinal) {
-              finalText += event.results[i][0].transcript;
-            }
-          }
-          if (finalText) {
-            const newEntry = `You: ${finalText}`;
-            setTranscript((prev) => (prev ? prev + "\n" + newEntry : newEntry));
-            onTranscript?.(finalText);
-
-            // Simulate operator response
-            setTimeout(() => {
-              const response = simulatedResponses[responseIndexRef.current % simulatedResponses.length];
-              setTranscript((prev) => prev + "\n" + `Operator: ${response}`);
-              responseIndexRef.current++;
-
-              // Text-to-speech for operator response
-              if ("speechSynthesis" in window) {
-                const utterance = new SpeechSynthesisUtterance(response);
-                utterance.rate = 1;
-                utterance.pitch = 1;
-                window.speechSynthesis.speak(utterance);
+            if (data.type === "response") {
+              // Text response from agent
+              if (data.transcript) {
+                const entry = `You: ${data.transcript}\nOperator: ${data.response}`;
+                setTranscript((prev) =>
+                  prev ? prev + "\n" + entry : entry
+                );
+                onTranscript?.(data.transcript);
+              } else if (data.response) {
+                // Greeting (no citizen transcript)
+                const entry = `Operator: ${data.response}`;
+                setTranscript((prev) =>
+                  prev ? prev + "\n" + entry : entry
+                );
               }
-            }, 1500);
+              setAgentState("speaking");
+              isSpeakingRef.current = true;
+            } else if (data.type === "listening") {
+              // Agent is ready for more input
+              setAgentState("listening");
+              isSpeakingRef.current = false;
+              startRecordingSegment();
+            }
+          } catch (e) {
+            console.error("Parse error:", e);
           }
-        };
+        } else if (event.data instanceof ArrayBuffer) {
+          // Audio response from agent — play it
+          setAgentState("speaking");
+          isSpeakingRef.current = true;
 
-        recognition.onerror = (event) => {
-          console.error("Speech recognition error:", event.error);
-        };
+          // Stop any current recording while agent speaks
+          if (
+            mediaRecorderRef.current &&
+            mediaRecorderRef.current.state === "recording"
+          ) {
+            mediaRecorderRef.current.stop();
+            isRecordingRef.current = false;
+          }
 
-        recognitionRef.current = recognition;
+          const blob = new Blob([event.data], { type: "audio/mpeg" });
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
 
-        try {
-          recognition.start();
-        } catch (e) {
-          console.error("Failed to start recognition:", e);
+          audio.onended = () => {
+            URL.revokeObjectURL(url);
+            isSpeakingRef.current = false;
+            setAgentState("listening");
+            // Resume recording after agent finishes speaking
+            startRecordingSegment();
+          };
+
+          audio.onerror = () => {
+            URL.revokeObjectURL(url);
+            isSpeakingRef.current = false;
+            setAgentState("listening");
+            startRecordingSegment();
+          };
+
+          audio.play().catch((err) => {
+            console.error("Audio playback error:", err);
+            isSpeakingRef.current = false;
+            setAgentState("listening");
+            startRecordingSegment();
+          });
         }
-      }
+      };
+
+      ws.onerror = (error) => {
+        console.error("WebSocket error:", error);
+        setTranscript(
+          (prev) =>
+            prev +
+            "\n[System: Could not connect to Voice Agent. Ensure Python server is running.]"
+        );
+      };
+
+      ws.onclose = () => {
+        console.log("WebSocket closed");
+      };
+    } catch (err) {
+      console.error("Microphone access denied:", err);
+      setCallState("idle");
     }
+  }, [monitorSilence, startRecordingSegment, onTranscript]);
 
-    return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.abort();
-      }
-    };
-  }, [callState, onTranscript]);
-
-  // Start call
-  const startCall = useCallback(async () => {
-    setCallState("connecting");
-    setDuration(0);
-    setTranscript("");
-    responseIndexRef.current = 0;
-
-    // Simulate connection delay
-    setTimeout(async () => {
-      setCallState("connected");
-      await startAudioVisualization();
-
-      // Start call timer
-      timerRef.current = setInterval(() => {
-        setDuration((prev) => prev + 1);
-      }, 1000);
-
-      // Initial greeting
-      setTimeout(() => {
-        const greeting = simulatedResponses[0];
-        setTranscript(`Operator: ${greeting}`);
-        responseIndexRef.current = 1;
-
-        if ("speechSynthesis" in window) {
-          const utterance = new SpeechSynthesisUtterance(greeting);
-          window.speechSynthesis.speak(utterance);
-        }
-      }, 1000);
-    }, 2000);
-  }, [startAudioVisualization]);
-
-  // End call
+  // ── End call ──
   const endCall = useCallback(() => {
     setCallState("ended");
 
-    // Stop timer
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-    }
-
-    // Stop audio
-    if (animationRef.current) {
-      cancelAnimationFrame(animationRef.current);
-    }
-    if (audioContextRef.current) {
-      audioContextRef.current.close();
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-    }
-    if (recognitionRef.current) {
-      recognitionRef.current.abort();
-    }
-
-    // Stop any ongoing speech
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+    if (animationRef.current) cancelAnimationFrame(animationRef.current);
+    if (audioContextRef.current) audioContextRef.current.close();
+    if (streamRef.current)
+      streamRef.current.getTracks().forEach((t) => t.stop());
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state !== "inactive"
+    )
+      mediaRecorderRef.current.stop();
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN)
+      socketRef.current.close();
 
     setVolume(0);
+    isSpeakingRef.current = false;
+    isRecordingRef.current = false;
     onCallEnd?.(duration, transcript);
   }, [duration, transcript, onCallEnd]);
 
-  // Toggle mute
+  // ── Toggle mute ──
   const toggleMute = useCallback(() => {
     if (streamRef.current) {
-      streamRef.current.getAudioTracks().forEach((track) => {
-        track.enabled = isMuted;
-      });
+      streamRef.current
+        .getAudioTracks()
+        .forEach((track) => (track.enabled = isMuted));
     }
     setIsMuted(!isMuted);
   }, [isMuted]);
 
-  // Reset call
+  // ── Reset call ──
   const resetCall = useCallback(() => {
     setCallState("idle");
     setDuration(0);
     setTranscript("");
+    setAgentState("listening");
   }, []);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
       if (animationRef.current) cancelAnimationFrame(animationRef.current);
       if (audioContextRef.current) audioContextRef.current.close();
-      if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      if (streamRef.current)
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      if (socketRef.current) socketRef.current.close();
     };
   }, []);
+
+  const agentStateLabel = {
+    listening: "Listening...",
+    processing: "AI is thinking...",
+    speaking: "Operator speaking...",
+  };
+
+  const agentStateIcon = {
+    listening: "hearing",
+    processing: "psychology",
+    speaking: "record_voice_over",
+  };
 
   return (
     <div className="bg-inverse-surface text-inverse-on-surface rounded-2xl overflow-hidden">
@@ -237,10 +358,14 @@ export default function VoiceCall({
                 support_agent
               </span>
             </div>
-            <h3 className="text-xl font-semibold mb-1">Call CivicVillage Support</h3>
-            <p className="text-inverse-on-surface/70 text-sm mb-2">{supportNumber}</p>
+            <h3 className="text-xl font-semibold mb-1">
+              Call CivicVillage Support
+            </h3>
+            <p className="text-inverse-on-surface/70 text-sm mb-2">
+              {supportNumber}
+            </p>
             <p className="text-inverse-on-surface/50 text-xs">
-              Speak directly with an operator to report your issue
+              Live AI operator powered by Gemma 4 — speak naturally
             </p>
           </>
         )}
@@ -252,28 +377,52 @@ export default function VoiceCall({
                 phone_in_talk
               </span>
             </div>
-            <h3 className="text-xl font-semibold mb-1">Connecting...</h3>
-            <p className="text-inverse-on-surface/70 text-sm">Please wait</p>
+            <h3 className="text-xl font-semibold mb-1">
+              Connecting to AI Operator...
+            </h3>
+            <p className="text-inverse-on-surface/70 text-sm">
+              Setting up secure voice channel
+            </p>
           </>
         )}
 
         {callState === "connected" && (
           <>
             <div
-              className="w-20 h-20 bg-secondary/30 rounded-full flex items-center justify-center mx-auto mb-4 transition-all"
+              className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 transition-all ${
+                agentState === "speaking"
+                  ? "bg-secondary/30"
+                  : agentState === "processing"
+                  ? "bg-tertiary/30 animate-pulse"
+                  : "bg-primary/20"
+              }`}
               style={{
-                boxShadow: `0 0 0 ${volume / 8}px rgba(0, 108, 75, 0.4)`,
+                boxShadow:
+                  agentState === "listening"
+                    ? `0 0 0 ${volume / 8}px rgba(0, 108, 75, 0.4)`
+                    : agentState === "speaking"
+                    ? "0 0 0 8px rgba(0, 108, 75, 0.2)"
+                    : undefined,
               }}
             >
               <span
                 className="material-symbols-outlined text-4xl text-secondary"
                 style={{ fontVariationSettings: "'FILL' 1" }}
               >
-                headset_mic
+                {agentStateIcon[agentState]}
               </span>
             </div>
-            <h3 className="text-xl font-semibold mb-1">Call Connected</h3>
-            <p className="text-2xl font-mono text-secondary">{formatDuration(duration)}</p>
+            <h3 className="text-xl font-semibold mb-1">
+              {agentStateLabel[agentState]}
+            </h3>
+            <p className="text-2xl font-mono text-secondary">
+              {formatDuration(duration)}
+            </p>
+            {agentState === "listening" && (
+              <p className="text-xs text-inverse-on-surface/70 mt-2">
+                Speak naturally — AI auto-detects when you pause
+              </p>
+            )}
           </>
         )}
 
@@ -310,7 +459,11 @@ export default function VoiceCall({
                 <p
                   key={i}
                   className={`mb-1 ${
-                    line.startsWith("You:") ? "text-primary-fixed-dim" : "text-inverse-on-surface/80"
+                    line.startsWith("You:")
+                      ? "text-primary-fixed-dim"
+                      : line.startsWith("Operator:")
+                      ? "text-inverse-on-surface/90"
+                      : "text-inverse-on-surface/50"
                   }`}
                 >
                   {line}
@@ -329,7 +482,7 @@ export default function VoiceCall({
             className="w-full bg-secondary text-on-secondary py-4 rounded-xl font-semibold flex items-center justify-center gap-2 hover:brightness-110 transition-all"
           >
             <span className="material-symbols-outlined">call</span>
-            Start Call
+            Start Live Call
           </button>
         )}
 
@@ -344,11 +497,13 @@ export default function VoiceCall({
         )}
 
         {callState === "connected" && (
-          <div className="flex gap-4 justify-center">
+          <div className="flex gap-4 justify-center items-center">
             <button
               onClick={toggleMute}
               className={`w-14 h-14 rounded-full flex items-center justify-center transition-all ${
-                isMuted ? "bg-error/20 text-error" : "bg-white/10 text-white"
+                isMuted
+                  ? "bg-error/20 text-error"
+                  : "bg-white/10 text-white"
               }`}
             >
               <span className="material-symbols-outlined">
@@ -360,14 +515,6 @@ export default function VoiceCall({
               className="w-14 h-14 bg-error text-on-error rounded-full flex items-center justify-center hover:brightness-110 transition-all"
             >
               <span className="material-symbols-outlined">call_end</span>
-            </button>
-            <button
-              onClick={() => setShowTranscript(!showTranscript)}
-              className={`w-14 h-14 rounded-full flex items-center justify-center transition-all ${
-                showTranscript ? "bg-primary/20 text-primary" : "bg-white/10 text-white"
-              }`}
-            >
-              <span className="material-symbols-outlined">subtitles</span>
             </button>
           </div>
         )}

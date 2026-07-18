@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -148,6 +148,26 @@ export default function DashboardPage() {
   const [isLoadingWeather, setIsLoadingWeather] = useState(true);
   const [activeReport, setActiveReport] = useState<number | null>(null);
   const [filter, setFilter] = useState("all");
+
+  const mapMarkers = useMemo(() => {
+    return reports.map((r) => {
+      // Deterministic offset based on ID for demo purposes
+      const pseudoRand = (r.id * 137) % 100;
+      const offsetLat = (pseudoRand / 100 - 0.5) * 0.05;
+      const offsetLng = (((pseudoRand * 7) % 100) / 100 - 0.5) * 0.05;
+      
+      return {
+        id: r.id,
+        lat: 10.8505 + offsetLat,
+        lng: 76.2711 + offsetLng,
+        title: r.aiSummary || r.category,
+        description: r.description,
+        status: r.status,
+        category: r.category,
+        district: r.district || "Unknown",
+      };
+    });
+  }, [reports]);
 
   // Fetch weather data
   useEffect(() => {
@@ -355,7 +375,7 @@ export default function DashboardPage() {
               </div>
               <div className="h-[400px]">
                 <DynamicMap
-                  markers={sampleMapMarkers}
+                  markers={mapMarkers}
                   center={[10.8505, 76.2711]}
                   zoom={13}
                   height="100%"

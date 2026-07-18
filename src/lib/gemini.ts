@@ -130,18 +130,20 @@ export async function analyzeWeatherRisk(
   historicalDiseases: string[],
   forecastData?: { day: string; rainfall: number }[]
 ): Promise<WeatherAlert> {
-  const prompt = `You are an AI health and safety advisor for CivicVillage, analyzing weather patterns to predict waterlogging and disease risks.
+  const prompt = `You are a high-level AI climate reasoning agent (NASA-level pattern recognition) for CivicVillage.
+Your task is to analyze weather patterns to predict flash waterlogging and disease risks.
 
-Current Weather Data:
+Current Weather & Pattern Data:
 - Current/Recent Rainfall: ${currentRainfall} mm
-- Historical Waterlogging Threshold: ${historicalThreshold} mm
+- Hardcoded Warning Threshold: ${historicalThreshold} mm
 - Past Waterborne Diseases in this area: ${historicalDiseases.join(", ")}
-${forecastData ? `- Upcoming Forecast: ${JSON.stringify(forecastData)}` : ""}
+${forecastData ? `- Upcoming Forecast Timeline: ${JSON.stringify(forecastData)}` : ""}
 
-Based on this data:
-1. Assess the risk of waterlogging
-2. If rainfall exceeds or approaches threshold, identify potential waterborne diseases
-3. Provide precautions for residents
+Instead of a simple threshold check, you must perform deep pattern recognition:
+1. Analyze the rate of change and acceleration in the forecast data vs current rainfall.
+2. Compare the rainfall accumulation pattern against the hardcoded warning threshold (${historicalThreshold} mm).
+3. If the pattern indicates rapid accumulation crossing the threshold, trigger a critical alert.
+4. Cross-reference with historical disease patterns to predict likely outbreaks.
 
 Respond in this JSON format ONLY:
 {
@@ -149,7 +151,7 @@ Respond in this JSON format ONLY:
   "waterloggingRisk": true/false,
   "diseases": ["array of potential diseases if risk exists"],
   "precautions": ["array of precaution measures"],
-  "alertMessage": "A clear, concise alert message for residents (if needed)",
+  "alertMessage": "A clear, concise alert message for residents containing specific pattern reasoning (if needed)",
   "shouldAlert": true/false
 }`;
 

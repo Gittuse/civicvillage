@@ -1,47 +1,70 @@
-// Admin phone number from environment variables
-const adminPhoneNumber = process.env.ADMIN_PHONE_NUMBER || "+919876543210";
-const gatewayUrl = process.env.SMS_GATEWAY_URL || "http://100.77.154.147:8080/send-sms";
-const apiKey = process.env.SMS_GATEWAY_API_KEY || "YOUR_APP_API_KEY";
+import { exec } from "child_process";
+import { promisify } from "util";
 
-// In-memory rate limiting to prevent SMS spam during hackathon testing
+const execAsync = promisify(exec);
+
+// The phone number that receives emergency alerts
+const ADMIN_PHONE = process.env.ADMIN_PHONE_NUMBER || "8281282612";
+
+// Rate limiting
 let lastAlertSentTime = 0;
-const COOLDOWN_PERIOD_MS = 10 * 60 * 1000; // 10 minutes
+const COOLDOWN_MS = 60 * 1000; // 1 min cooldown for demo
 
+/**
+ * Send SMS via ADB — uses the USB-connected Android phone as a gateway.
+ * 
+ * The message is DRAFTED BY GEMMA 4 (AI-generated content), not preset.
+ * 
+ * Method: `am start` intent — opens SMS app on the phone with the
+ * AI-drafted message pre-filled. The phone then sends automatically
+ * or with a single tap (depends on Android version/SMS app).
+ */
 export async function sendSMSAlert(message: string): Promise<boolean> {
   const now = Date.now();
-  if (now - lastAlertSentTime < COOLDOWN_PERIOD_MS) {
-    console.log("SMS Alert skipped: Cooldown active.");
+  if (now - lastAlertSentTime < COOLDOWN_MS) {
+    console.log("[SMS] Cooldown active, skipping.");
     return false;
   }
 
-  const payload = {
-    api_key: apiKey,
-    to: adminPhoneNumber,
-    message: message,
-  };
+  // Sanitize for shell — replace dangerous chars, keep message readable
+  const cleanMsg = message
+    .replace(/['"\\`$!]/g, "")    // remove shell-special chars
+    .replace(/\n/g, " ")          // flatten newlines
+    .replace(/\s+/g, " ")         // collapse whitespace
+    .trim()
+    .substring(0, 160);           // SMS character limit
+
+  console.log(`[SMS] ── Gemma-drafted alert ──`);
+  console.log(`[SMS] To: ${ADMIN_PHONE}`);
+  console.log(`[SMS] Message: ${cleanMsg}`);
 
   try {
-    const response = await fetch(gatewayUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-      // Prevent fetch from hanging indefinitely (5 seconds timeout simulation)
-      signal: AbortSignal.timeout(5000), 
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      console.log("SMS Status:", data);
-      lastAlertSentTime = now;
-      return true;
-    } else {
-      console.error(`Failed to dispatch SMS via Gateway: Status ${response.status} ${response.statusText}`);
-      return false;
+    // Method: Android Intent — opens SMS app with message pre-filled and sends
+    const cmd = `adb shell am start -a android.intent.action.SENDTO -d sms:${ADMIN_PHONE} --es sms_body "${cleanMsg}" --ez exit_on_sent true`;
+    
+    const { stdout, stderr } = await execAsync(cmd, { timeout: 10000 });
+    console.log(`[SMS] Intent launched: ${stdout.trim()}`);
+    
+    if (stderr) {
+      console.warn("[SMS] Warning:", stderr);
     }
+
+    // Also try to auto-tap the send button via input keyevent after a delay
+    // This simulates pressing the send button automatically
+    setTimeout(async () => {
+      try {
+        // Tab to Send button and press Enter (best-effort automation)
+        await execAsync("adb shell input keyevent 66", { timeout: 5000 });
+        console.log("[SMS] Auto-send keyevent dispatched");
+      } catch {
+        console.log("[SMS] Auto-send keyevent skipped (manual send needed)");
+      }
+    }, 2000);
+
+    lastAlertSentTime = now;
+    return true;
   } catch (error) {
-    console.error("Failed to dispatch SMS via Gateway:", error);
+    console.error("[SMS] Failed to send via ADB:", error);
     return false;
   }
 }
