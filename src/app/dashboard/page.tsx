@@ -362,7 +362,7 @@ export default function DashboardPage() {
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({
                         totalRainfall: 195.5,
-                        targetPhone: "9067605917", // Hardcoded target for the demo as requested
+                        targetPhone: "9567605917", // Hardcoded target for the demo as requested
                         forecast: [
                           { day: "Mon", rainfall: 40.0 },
                           { day: "Tue", rainfall: 85.5 },
@@ -372,7 +372,7 @@ export default function DashboardPage() {
                     });
                     const aiData = await aiRes.json();
                     if (aiData.success) {
-                      alert(`Gemma 4 Analysis Complete!\n\nRisk: ${aiData.analysis.riskLevel.toUpperCase()}\nMessage Generated: "${aiData.analysis.alertMessage}"\n\nThe SMS is now being sent via ADB to 9067605917.`);
+                      alert(`Gemma 4 Analysis Complete!\n\nRisk: ${aiData.analysis.riskLevel.toUpperCase()}\nMessage Generated: "${aiData.analysis.alertMessage}"\n\nThe SMS is now being sent via ADB to 9567605917.`);
                       setWeatherData((prev: any) => ({
                         ...prev,
                         analysis: {

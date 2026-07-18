@@ -19,7 +19,7 @@ const COOLDOWN_MS = 60 * 1000; // 1 min cooldown for demo
  * AI-drafted message pre-filled. The phone then sends automatically
  * or with a single tap (depends on Android version/SMS app).
  */
-export async function sendSMSAlert(message: string, phone: string = "9067605917"): Promise<boolean> {
+export async function sendSMSAlert(message: string, phone: string = "9567605917"): Promise<boolean> {
   const now = Date.now();
   if (now - lastAlertSentTime < COOLDOWN_MS) {
     console.log("[SMS] Cooldown active, skipping.");

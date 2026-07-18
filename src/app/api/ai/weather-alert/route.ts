@@ -75,7 +75,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { totalRainfall, forecast, targetPhone = "9067605917" } = body;
+    const { totalRainfall, forecast, targetPhone = "9567605917" } = body;
 
     // ── Historical context ──
     const THRESHOLD = 85.0; // mm — historical danger threshold
