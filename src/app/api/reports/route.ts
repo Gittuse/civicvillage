@@ -1,7 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/db";
-import { reports } from "@/db/schema";
-import { desc, eq, sql } from "drizzle-orm";
+import fs from "fs";
+import path from "path";
+
+export const dynamic = 'force-dynamic';
+
+const DATA_FILE = path.join(process.cwd(), "reports.json");
+
+// Helper to read data
+function getReports() {
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const data = fs.readFileSync(DATA_FILE, "utf-8");
+      return JSON.parse(data);
+    }
+  } catch (error) {
+    console.error("Error reading JSON db:", error);
+  }
+  return [];
+}
+
+// Helper to write data
+function saveReports(reports: any[]) {
+  try {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(reports, null, 2));
+  } catch (error) {
+    console.error("Error writing JSON db:", error);
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,19 +35,18 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status");
     const limit = parseInt(searchParams.get("limit") || "50");
 
-    let query = db.select().from(reports).orderBy(desc(reports.createdAt)).limit(limit);
+    let filtered = getReports().sort((a: any, b: any) => 
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
 
-    const allReports = await query;
-
-    // Filter in memory if params provided (for simplicity)
-    let filtered = allReports;
     if (category && category !== "All Categories") {
-      filtered = filtered.filter((r) => r.category === category);
+      filtered = filtered.filter((r: any) => r.category === category);
     }
     if (status && status !== "All Statuses") {
-      filtered = filtered.filter((r) => r.status.toLowerCase() === status.toLowerCase());
+      filtered = filtered.filter((r: any) => r.status.toLowerCase() === status.toLowerCase());
     }
 
+    filtered = filtered.slice(0, limit);
     return NextResponse.json({ reports: filtered });
   } catch (error) {
     console.error("Error fetching reports:", error);
@@ -35,23 +59,44 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { category, description, aiSummary, severity, location, district } = body;
 
-    // Generate ticket number
     const ticketNumber = `CV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const reports = getReports();
 
-    const [newReport] = await db
-      .insert(reports)
-      .values({
-        ticketNumber,
-        category,
-        description,
-        aiSummary: aiSummary || null,
-        severity: severity || "medium",
-        status: "reported",
-        location: location || null,
-        district: district || null,
-        responseEstimate: severity === "high" ? "24-48 Hours" : "3-5 Days",
-      })
-      .returning();
+    const newReport = {
+      id: Date.now(),
+      ticketNumber,
+      category,
+      description,
+      aiSummary: aiSummary || null,
+      severity: severity || "medium",
+      status: "reported",
+      location: location || null,
+      district: district || null,
+      responseEstimate: severity === "high" || severity === "critical" ? "24-48 Hours" : "3-5 Days",
+      createdAt: new Date().toISOString()
+    };
+
+    reports.push(newReport);
+    saveReports(reports);
+
+    // Trigger SMS if critical or high severity
+    if (severity === "critical" || severity === "high") {
+      try {
+        const smsMessage = `CivicVillage Alert: ${severity.toUpperCase()} issue reported. Ticket: ${ticketNumber}. Desc: ${aiSummary || category}. Loc: ${location || 'Unknown'}`;
+        
+        // Ensure this doesn't block the response
+        fetch("http://localhost:3000/api/sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phoneNumber: "911", // Replace with actual health authority number
+            message: smsMessage
+          })
+        }).catch(e => console.error("SMS trigger failed:", e));
+      } catch (err) {
+        console.error("SMS setup failed:", err);
+      }
+    }
 
     return NextResponse.json({ report: newReport, ticketNumber });
   } catch (error) {

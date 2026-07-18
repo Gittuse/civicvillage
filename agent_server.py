@@ -13,9 +13,12 @@ import websockets
 import json
 import tempfile
 import os
+import sys
 import requests
 import whisper
 import edge_tts
+
+sys.stdout.reconfigure(encoding='utf-8')
 
 # ── Load Whisper once at startup ──────────────────────────────
 print("[Boot] Loading Whisper STT model (base)...")
@@ -105,7 +108,10 @@ async def handle_call(ws):
                 try:
                     # 1. STT
                     print("[STT] Transcribing...")
-                    result = stt_model.transcribe(tmp.name, fp16=False, language="en")
+                    # Run STT in a thread to avoid blocking the asyncio event loop
+                    result = await asyncio.to_thread(
+                        stt_model.transcribe, tmp.name, fp16=False, language="en"
+                    )
                     text = result["text"].strip()
                     print(f"[STT] Result: '{text}'")
 
@@ -129,7 +135,8 @@ async def handle_call(ws):
                     # 2. Gemma Brain
                     print("[Gemma] Thinking...")
                     history_str = "\n".join(conversation[-6:])  # last 3 exchanges
-                    reply = ask_gemma(text, history_str)
+                    # Run the HTTP request in a thread
+                    reply = await asyncio.to_thread(ask_gemma, text, history_str)
                     conversation.append(f"Agent: {reply}")
 
                     # 3. Send text response immediately so UI updates

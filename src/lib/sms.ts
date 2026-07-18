@@ -40,7 +40,7 @@ export async function sendSMSAlert(message: string): Promise<boolean> {
 
   try {
     // Method: Android Intent — opens SMS app with message pre-filled and sends
-    const cmd = `adb shell am start -a android.intent.action.SENDTO -d sms:${ADMIN_PHONE} --es sms_body "${cleanMsg}" --ez exit_on_sent true`;
+    const cmd = `adb shell am start -a android.intent.action.SENDTO -d smsto:${ADMIN_PHONE} --es sms_body "${cleanMsg}" --ez exit_on_sent true`;
     
     const { stdout, stderr } = await execAsync(cmd, { timeout: 10000 });
     console.log(`[SMS] Intent launched: ${stdout.trim()}`);

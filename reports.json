@@ -1,0 +1,41 @@
+[
+  {
+    "id": 1784338388511,
+    "ticketNumber": "CV-2026-2611",
+    "category": "Health Issue",
+    "description": "",
+    "aiSummary": null,
+    "severity": "medium",
+    "status": "reported",
+    "location": "Location to be verified",
+    "district": "Central District",
+    "responseEstimate": "3-5 Days",
+    "createdAt": "2026-07-18T01:33:08.511Z"
+  },
+  {
+    "id": 1784341576152,
+    "ticketNumber": "CV-2026-2791",
+    "category": "Health Issue",
+    "description": "a group of people got admitted in the beach hospital , alapuzha ",
+    "aiSummary": "A group of people have been admitted to the beach hospital in Alapuzha due to symptoms suggesting a potential cluster or outbreak.",
+    "severity": "critical",
+    "status": "reported",
+    "location": "Beach Hospital, Alapuzha",
+    "district": "Central District",
+    "responseEstimate": "24-48 Hours",
+    "createdAt": "2026-07-18T02:26:16.152Z"
+  },
+  {
+    "id": 1784341985394,
+    "ticketNumber": "CV-2026-4630",
+    "category": "Health Issue",
+    "description": "there is a severe fever outbreak in north side of the town . ",
+    "aiSummary": "A severe fever cluster has been reported in the northern section of the town, indicating a potential public health outbreak.",
+    "severity": "critical",
+    "status": "reported",
+    "location": "North side of the town",
+    "district": "Central District",
+    "responseEstimate": "24-48 Hours",
+    "createdAt": "2026-07-18T02:33:05.394Z"
+  }
+]

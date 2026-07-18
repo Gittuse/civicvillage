@@ -9,7 +9,7 @@ import { sendSMSAlert } from "@/lib/sms";
 // ============================================================
 // 🎛️ DEMO TOGGLE — Change this to "trigger" to activate alert
 // ============================================================
-const DEMO_MODE: "calm" | "trigger" = "calm";
+const DEMO_MODE: "calm" | "trigger" = "trigger";
 
 export async function GET() {
   try {

@@ -47,53 +47,52 @@ interface WeatherData {
   };
 }
 
-// Sample reports
 const sampleReports: Report[] = [
   {
     id: 1,
     ticketNumber: "CV-2024-8841",
-    category: "Water Leak",
-    description: "Water main burst causing flooding at 5th & Oak intersection",
-    aiSummary: "Water Main Burst - 5th & Oak - URGENT",
+    category: "Water Contamination",
+    description: "Tap water is brown and smells like chemicals for the past 2 days in the entire block.",
+    aiSummary: "Water Contamination - Discolored/Odorous Water - URGENT",
     severity: "critical",
     status: "urgent",
-    location: "5th & Oak",
-    district: "Central District",
+    location: "Sector 4, Main Pipeline",
+    district: "North District",
     createdAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
   },
   {
     id: 2,
     ticketNumber: "CV-2024-8840",
-    category: "Health Issue",
-    description: "Multiple cases of fever reported in North End area",
-    aiSummary: "Health Alert - Possible outbreak in North End",
+    category: "Fever Clusters",
+    description: "Five children in our lane have been admitted with high fever and dengue-like symptoms.",
+    aiSummary: "Health Alert - Possible Dengue Cluster - High Risk",
     severity: "high",
     status: "investigating",
-    location: "North End",
-    district: "North End",
+    location: "Lane 7, East Colony",
+    district: "East District",
     createdAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
   },
   {
     id: 3,
     ticketNumber: "CV-2024-8839",
-    category: "Potholes",
-    description: "Large pothole on Main Street near school",
-    aiSummary: "Road Hazard - Main Street - School Zone",
+    category: "Flooding/Waterlogging",
+    description: "Heavy stagnation of water near the market area. Drains are completely blocked.",
+    aiSummary: "Waterlogging - Blocked Drains - Market Area",
     severity: "medium",
     status: "in_progress",
-    location: "Main Street",
+    location: "Central Market",
     district: "Downtown",
     createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
   },
   {
     id: 4,
     ticketNumber: "CV-2024-8838",
-    category: "Trash Removal",
-    description: "Illegal dumping near community park",
-    aiSummary: "Illegal Dumping - Community Park",
+    category: "Vector Breeding",
+    description: "Open garbage dump collecting rainwater, lots of mosquito breeding.",
+    aiSummary: "Vector Breeding - Stagnant Water at Dump",
     severity: "low",
     status: "reported",
-    location: "Community Park",
+    location: "Behind Community Hall",
     district: "South Common",
     createdAt: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
   },
@@ -104,40 +103,40 @@ const sampleMapMarkers: MapMarker[] = [
     id: 1,
     lat: 10.8505,
     lng: 76.2711,
-    title: "Water Main Burst - 5th & Oak",
-    description: "Water main burst causing flooding",
+    title: "Water Contamination - URGENT",
+    description: "Brown/Odorous tap water reported",
     status: "urgent",
-    category: "Water Leak",
-    district: "Central District",
+    category: "Water Contamination",
+    district: "North District",
   },
   {
     id: 2,
     lat: 10.8555,
     lng: 76.2751,
-    title: "Health Alert - North End",
-    description: "Multiple fever cases reported",
+    title: "Health Alert - Fever Cluster",
+    description: "Multiple fever/dengue cases reported",
     status: "in_progress",
-    category: "Health Issue",
-    district: "North End",
+    category: "Fever Clusters",
+    district: "East District",
   },
   {
     id: 3,
     lat: 10.8455,
     lng: 76.2651,
-    title: "Road Hazard - Main Street",
-    description: "Large pothole near school",
+    title: "Waterlogging Hazard",
+    description: "Blocked drains, stagnant water",
     status: "in_progress",
-    category: "Potholes",
+    category: "Flooding/Waterlogging",
     district: "Downtown",
   },
   {
     id: 4,
     lat: 10.8605,
     lng: 76.2811,
-    title: "Illegal Dumping",
-    description: "Trash dumped near park",
+    title: "Vector Breeding",
+    description: "Mosquito breeding at open dump",
     status: "reported",
-    category: "Trash Removal",
+    category: "Vector Breeding",
     district: "South Common",
   },
 ];
@@ -162,7 +161,7 @@ export default function DashboardPage() {
         lng: 76.2711 + offsetLng,
         title: r.aiSummary || r.category,
         description: r.description,
-        status: r.status,
+        status: r.status as "reported" | "resolved" | "in_progress" | "urgent",
         category: r.category,
         district: r.district || "Unknown",
       };
@@ -192,7 +191,7 @@ export default function DashboardPage() {
 
   // Fetch reports
   useEffect(() => {
-    fetch("/api/reports")
+    fetch("/api/reports", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (data.reports?.length > 0) {
@@ -289,10 +288,10 @@ export default function DashboardPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div>
               <h1 className="headline-font text-2xl md:text-3xl font-bold text-on-surface">
-                Community Dashboard
+                Environmental Health Surveillance
               </h1>
               <p className="text-on-surface-variant">
-                Real-time view of community reports • Powered by Gemma AI
+                Real-time outbreak detection & correlation • Powered by Gemma AI
               </p>
             </div>
             <Link

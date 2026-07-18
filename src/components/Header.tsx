@@ -10,7 +10,6 @@ export default function Header() {
     { href: "/", label: "Home" },
     { href: "/dashboard", label: "Dashboard" },
     { href: "/alerts", label: "Alerts" },
-    { href: "/setup", label: "Setup" },
   ];
 
   return (

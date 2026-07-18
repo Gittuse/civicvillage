@@ -7,14 +7,14 @@ import Footer from "@/components/Footer";
 import ReportInput from "@/components/ReportInput";
 
 const categories = [
-  { name: "Potholes", icon: "construction", description: "Road damage, cracks, or holes" },
-  { name: "Lighting", icon: "lightbulb", description: "Street lights, signals" },
-  { name: "Water Leak", icon: "water_drop", description: "Pipe bursts, flooding" },
-  { name: "Graffiti", icon: "format_paint", description: "Vandalism, illegal markings" },
-  { name: "Trash Removal", icon: "delete", description: "Illegal dumping, overflow" },
-  { name: "Health Issue", icon: "health_and_safety", description: "Public health concerns" },
-  { name: "Infrastructure", icon: "domain", description: "Buildings, bridges, roads" },
-  { name: "Other", icon: "more_horiz", description: "Any other issues" },
+  { name: "Water Contamination", icon: "water_drop", description: "Discolored water, chemical smell, foul taste" },
+  { name: "Fever Clusters", icon: "thermometer", description: "Multiple people sick with fever in the same area" },
+  { name: "Flooding/Waterlogging", icon: "flood", description: "Stagnant water, poor drainage, heavy rainfall impact" },
+  { name: "Vector Breeding", icon: "bug_report", description: "Mosquito swarms, open drains, garbage accumulation" },
+  { name: "Sanitation Issue", icon: "delete", description: "Sewage overflow, illegal dumping, dead animals" },
+  { name: "Gastrointestinal Illness", icon: "sick", description: "Multiple cases of diarrhea or stomach illness" },
+  { name: "Air Quality", icon: "air", description: "Toxic smoke, industrial emissions, strong odors" },
+  { name: "Other Health Risk", icon: "health_and_safety", description: "Any other environmental health concern" },
 ];
 
 interface AIAnalysis {
@@ -209,9 +209,9 @@ export default function ReportPage() {
                     </div>
                     <div>
                       <h1 className="headline-font text-2xl md:text-3xl font-bold text-on-surface">
-                        Report an Issue
+                        Report Health & Environmental Risks
                       </h1>
-                      <p className="text-on-surface-variant">Powered by Gemma AI</p>
+                      <p className="text-on-surface-variant">Powered by Gemma AI Surveillance</p>
                     </div>
                   </div>
                   <p className="text-on-surface-variant mt-4">
