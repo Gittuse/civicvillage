@@ -50,5 +50,18 @@
     "district": "Central District",
     "responseEstimate": "24-48 Hours",
     "createdAt": "2026-07-18T02:39:52.699Z"
+  },
+  {
+    "id": 1784344742343,
+    "ticketNumber": "CV-2026-9239",
+    "category": "Health Issue",
+    "description": "there is a severe food poision in the ihrd chengannur college",
+    "aiSummary": "A report of severe food poisoning has been received at a college in Chengannur, requiring immediate investigation into potential contamination sources.",
+    "severity": "critical",
+    "status": "reported",
+    "location": "Chengannur College",
+    "district": "Central District",
+    "responseEstimate": "24-48 Hours",
+    "createdAt": "2026-07-18T03:19:02.343Z"
   }
 ]
