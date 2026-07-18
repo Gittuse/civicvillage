@@ -23,6 +23,8 @@ export async function GET() {
       );
     }
 
+    const totalRain = weather.daily.precipitationSum?.reduce((a: number, b: number) => a + b, 0) || 0;
+
     return NextResponse.json({
       success: true,
       weather: {
@@ -39,6 +41,24 @@ export async function GET() {
           })),
         },
       },
+      analysis: {
+        threshold: 85.0,
+        totalExpectedRainfall: totalRain,
+        alertStatus: {
+          shouldAlert: false,
+          alertLevel: "low",
+          reason: "Normal weather conditions",
+        },
+        commonDiseases: ["Cholera", "Dengue Fever", "Leptospirosis"],
+        aiAnalysis: {
+          riskLevel: "low",
+          waterloggingRisk: false,
+          diseases: [],
+          precautions: [],
+          alertMessage: "",
+        },
+        smsSent: false
+      }
     });
   } catch (error) {
     console.error("Weather API Error:", error);
