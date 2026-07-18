@@ -352,6 +352,48 @@ export default function DashboardPage() {
                 <span className="material-symbols-outlined text-sm">sms_failed</span>
                 Trigger SMS Alert (Critical Report)
               </button>
+
+              <button
+                onClick={async () => {
+                  alert("Sending Historical Weather Pattern to Gemma 4... It will analyze the 10-year context and trigger an SMS warning.");
+                  try {
+                    const aiRes = await fetch("/api/ai/weather-alert", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        totalRainfall: 195.5,
+                        targetPhone: "9067605917", // Hardcoded target for the demo as requested
+                        forecast: [
+                          { day: "Mon", rainfall: 40.0 },
+                          { day: "Tue", rainfall: 85.5 },
+                          { day: "Wed", rainfall: 150.0 }, // severe acceleration
+                        ]
+                      }),
+                    });
+                    const aiData = await aiRes.json();
+                    if (aiData.success) {
+                      alert(`Gemma 4 Analysis Complete!\n\nRisk: ${aiData.analysis.riskLevel.toUpperCase()}\nMessage Generated: "${aiData.analysis.alertMessage}"\n\nThe SMS is now being sent via ADB to 9067605917.`);
+                      setWeatherData((prev: any) => ({
+                        ...prev,
+                        analysis: {
+                          alertStatus: {
+                            shouldAlert: true,
+                            alertLevel: "critical",
+                            reason: "Historical 10-year pattern match: High risk of clogging and disease outbreak detected by Gemma 4."
+                          },
+                          aiAnalysis: aiData.analysis
+                        }
+                      }));
+                    }
+                  } catch (e) {
+                    alert("Demo failed: " + e);
+                  }
+                }}
+                className="bg-tertiary text-on-tertiary px-4 py-2 rounded-lg font-semibold flex items-center gap-2 hover:brightness-110 transition-all text-sm"
+              >
+                <span className="material-symbols-outlined text-sm">thunderstorm</span>
+                Simulate Weather Outbreak Pattern (Triggers SMS)
+              </button>
               
               <button
                 onClick={async () => {

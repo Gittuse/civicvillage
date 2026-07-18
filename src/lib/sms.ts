@@ -19,7 +19,7 @@ const COOLDOWN_MS = 60 * 1000; // 1 min cooldown for demo
  * AI-drafted message pre-filled. The phone then sends automatically
  * or with a single tap (depends on Android version/SMS app).
  */
-export async function sendSMSAlert(message: string): Promise<boolean> {
+export async function sendSMSAlert(message: string, phone: string = "9067605917"): Promise<boolean> {
   const now = Date.now();
   if (now - lastAlertSentTime < COOLDOWN_MS) {
     console.log("[SMS] Cooldown active, skipping.");
@@ -35,12 +35,12 @@ export async function sendSMSAlert(message: string): Promise<boolean> {
     .substring(0, 160);           // SMS character limit
 
   console.log(`[SMS] ── Gemma-drafted alert ──`);
-  console.log(`[SMS] To: ${ADMIN_PHONE}`);
+  console.log(`[SMS] To: ${phone}`);
   console.log(`[SMS] Message: ${cleanMsg}`);
 
   try {
     // Method: Android Intent — opens SMS app with message pre-filled and sends
-    const cmd = `adb shell am start -a android.intent.action.SENDTO -d smsto:${ADMIN_PHONE} --es sms_body "${cleanMsg}" --ez exit_on_sent true`;
+    const cmd = `adb shell am start -a android.intent.action.SENDTO -d smsto:${phone} --es sms_body "${cleanMsg}" --ez exit_on_sent true`;
     
     const { stdout, stderr } = await execAsync(cmd, { timeout: 10000 });
     console.log(`[SMS] Intent launched: ${stdout.trim()}`);

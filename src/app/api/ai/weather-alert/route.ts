@@ -13,7 +13,7 @@ const DEMO_MODE: "calm" | "trigger" = "trigger";
 
 export async function GET() {
   try {
-    // Fetch real weather data for display
+    // Fetch real weather data for normal display
     const weather = await fetchCurrentWeather();
 
     if (!weather) {
@@ -23,67 +23,8 @@ export async function GET() {
       );
     }
 
-    // ── Hardcoded scenario values for demo ──
-    const THRESHOLD = 85.0; // mm — historical danger threshold
-    const KNOWN_DISEASES = ["Cholera", "Dengue Fever", "Leptospirosis"];
-
-    let totalRainfall: number;
-    let forecast: { day: string; rainfall: number }[];
-    let alertStatus: { shouldAlert: boolean; alertLevel: string; reason: string };
-
-    if (DEMO_MODE === "trigger") {
-      // 🚨 DANGER: Exponential rainfall pattern crossing threshold
-      totalRainfall = 180.5;
-      forecast = [
-        { day: "Mon", rainfall: 20.0 },
-        { day: "Tue", rainfall: 50.5 },
-        { day: "Wed", rainfall: 110.0 }, // exponential acceleration
-      ];
-      alertStatus = {
-        shouldAlert: true,
-        alertLevel: "critical",
-        reason: "Exponential rainfall acceleration detected — crossing 85mm threshold",
-      };
-    } else {
-      // 😌 CALM: Normal safe weather
-      totalRainfall = 12.5;
-      forecast = [
-        { day: "Mon", rainfall: 2.0 },
-        { day: "Tue", rainfall: 5.5 },
-        { day: "Wed", rainfall: 5.0 },
-      ];
-      alertStatus = {
-        shouldAlert: false,
-        alertLevel: "low",
-        reason: "Normal weather pattern",
-      };
-    }
-
-    // ── Gemma 4 analysis (only when alert triggers) ──
-    let aiAnalysis = null;
-    let smsSent = false;
-
-    if (alertStatus.shouldAlert) {
-      // Gemma 4 analyzes the pattern and produces the alert
-      aiAnalysis = await analyzeWeatherRisk(
-        totalRainfall,
-        THRESHOLD,
-        KNOWN_DISEASES,
-        forecast
-      );
-
-      // If Gemma confirms the alert, it DRAFTS the SMS message
-      if (aiAnalysis?.shouldAlert) {
-        // The SMS text is written by Gemma 4 — not a preset template
-        // aiAnalysis.alertMessage contains the AI-drafted alert
-        const gemmaMessage = `[CivicVillage AI Alert] ${aiAnalysis.riskLevel.toUpperCase()}: ${aiAnalysis.alertMessage}`;
-        smsSent = await sendSMSAlert(gemmaMessage);
-      }
-    }
-
     return NextResponse.json({
       success: true,
-      demoMode: DEMO_MODE,
       weather: {
         current: {
           ...weather.current,
@@ -98,20 +39,59 @@ export async function GET() {
           })),
         },
       },
-      analysis: {
-        threshold: THRESHOLD,
-        commonDiseases: KNOWN_DISEASES,
-        confidence: "High (Gemma 4 Pattern Recognition)",
-        totalExpectedRainfall: totalRainfall,
-        alertStatus,
-        aiAnalysis,
-        smsSent,
-      },
     });
   } catch (error) {
-    console.error("Weather alert error:", error);
+    console.error("Weather API Error:", error);
     return NextResponse.json(
-      { error: "Failed to process weather alert" },
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+}
+
+// ============================================================
+// 🎛️ POST ROUTE — For triggering the hardcoded demo scenario
+// ============================================================
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { totalRainfall, forecast, targetPhone = "9067605917" } = body;
+
+    // ── Historical context ──
+    const THRESHOLD = 85.0; // mm — historical danger threshold
+    const KNOWN_DISEASES = ["Cholera", "Dengue Fever", "Leptospirosis"];
+
+    console.log("[Weather Alert API] Running Gemma analysis on weather pattern...");
+    
+    // Gemma 4 analyzes the pattern and produces the alert
+    const aiAnalysis = await analyzeWeatherRisk(
+      totalRainfall,
+      THRESHOLD,
+      KNOWN_DISEASES,
+      forecast
+    );
+
+    let smsSent = false;
+    // If Gemma confirms the alert, it DRAFTS the SMS message
+    if (aiAnalysis?.shouldAlert) {
+      // The SMS text is written by Gemma 4 — not a preset template
+      const gemmaMessage = `[CivicVillage AI Alert] ${aiAnalysis.riskLevel?.toUpperCase()}: ${aiAnalysis.alertMessage}`;
+      
+      // Send to the specific hardcoded phone number requested
+      console.log(`[Weather Alert API] Gemma triggered alert. Sending SMS to ${targetPhone}...`);
+      smsSent = await sendSMSAlert(gemmaMessage, targetPhone);
+    }
+
+    return NextResponse.json({
+      success: true,
+      analysis: aiAnalysis,
+      smsSent,
+      targetPhone,
+    });
+  } catch (error) {
+    console.error("Weather API POST Error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
       { status: 500 }
     );
   }
