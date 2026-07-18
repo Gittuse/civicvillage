@@ -298,9 +298,93 @@ export default function DashboardPage() {
               href="/report"
               className="bg-primary text-on-primary px-6 py-3 rounded-xl font-semibold flex items-center gap-2 hover:brightness-110 transition-all w-fit"
             >
-              <span className="material-symbols-outlined">add</span>
-              New Report
+              <span className="material-symbols-outlined">add_alert</span>
+              Submit Report
             </Link>
+          </div>
+
+          {/* Hackathon Demo Tools */}
+          <div className="bg-surface border border-outline-variant rounded-2xl p-4 mb-6 shadow-sm">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="material-symbols-outlined text-primary">campaign</span>
+              <h2 className="text-lg font-bold text-on-surface">Hackathon Demo Tools</h2>
+            </div>
+            <p className="text-sm text-on-surface-variant mb-4">
+              Use these shortcuts to demonstrate the project's real-time capabilities to judges without typing manually.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                onClick={async () => {
+                  const demoReport = {
+                    category: "Health Issue",
+                    description: "CRITICAL ALERT: 10 people in Sector 4 suddenly collapsed with severe vomiting and high fever. Requires immediate medical intervention and quarantine protocols.",
+                    location: "Sector 4, Main Square",
+                  };
+                  alert("Submitting Critical Demo Report... The AI will analyze this and trigger the physical SMS alert via ADB.");
+                  
+                  try {
+                    // First analyze with AI (this will mark it critical)
+                    const aiRes = await fetch("/api/ai/report-analysis", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(demoReport),
+                    });
+                    const aiData = await aiRes.json();
+                    
+                    if (aiData.success) {
+                      // Then submit to reports (this will trigger SMS)
+                      const submitRes = await fetch("/api/reports", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(aiData.analysis),
+                      });
+                      
+                      if (submitRes.ok) {
+                        alert("Success! Check your Android phone - the SMS should be sending. The map will update automatically.");
+                      }
+                    }
+                  } catch (e) {
+                    alert("Demo failed: " + e);
+                  }
+                }}
+                className="bg-error text-on-error px-4 py-2 rounded-lg font-semibold flex items-center gap-2 hover:brightness-110 transition-all text-sm"
+              >
+                <span className="material-symbols-outlined text-sm">sms_failed</span>
+                Trigger SMS Alert (Critical Report)
+              </button>
+              
+              <button
+                onClick={async () => {
+                  const demoReport = {
+                    category: "Water Contamination",
+                    description: "Minor leak in the community water pipe near the park. Water is pooling but not contaminated.",
+                    location: "Community Park",
+                  };
+                  try {
+                    const aiRes = await fetch("/api/ai/report-analysis", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(demoReport),
+                    });
+                    const aiData = await aiRes.json();
+                    if (aiData.success) {
+                      await fetch("/api/reports", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(aiData.analysis),
+                      });
+                      alert("Low severity report submitted. Map will update, but NO SMS will be sent.");
+                    }
+                  } catch (e) {
+                    alert("Demo failed: " + e);
+                  }
+                }}
+                className="bg-surface-container-high text-on-surface px-4 py-2 rounded-lg font-semibold flex items-center gap-2 hover:brightness-95 transition-all text-sm border border-outline-variant"
+              >
+                <span className="material-symbols-outlined text-sm">water_drop</span>
+                Trigger Low Severity (No SMS)
+              </button>
+            </div>
           </div>
 
           {/* Stats Cards */}

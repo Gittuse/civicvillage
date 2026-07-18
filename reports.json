@@ -37,5 +37,18 @@
     "district": "Central District",
     "responseEstimate": "24-48 Hours",
     "createdAt": "2026-07-18T02:33:05.394Z"
+  },
+  {
+    "id": 1784342392699,
+    "ticketNumber": "CV-2026-5815",
+    "category": "Health Issue",
+    "description": "there is a very severe rise in fever in college of engineering chengannur ",
+    "aiSummary": "A severe and concerning rise in fever cases has been reported at the college campus, indicating a potential public health outbreak.",
+    "severity": "critical",
+    "status": "reported",
+    "location": "College of Engineering, Chengannur",
+    "district": "Central District",
+    "responseEstimate": "24-48 Hours",
+    "createdAt": "2026-07-18T02:39:52.699Z"
   }
 ]
